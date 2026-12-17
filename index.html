@@ -153,7 +153,7 @@
                         <span>💳</span> Compras Parceladas (Estilo Cartão)
                     </h2>
                     <p class="text-xs text-slate-500 dark:text-slate-400">
-                        <strong>Falta pagar (R$)</strong> é calculado automaticamente (Valor da parcela × Parcelas restantes). Ao clicar em <strong>Pagar parcela</strong>, diminui 1 parcela e avança o vencimento para o próximo mês em <strong>dia útil</strong>.
+                        <strong>Falta pagar (R$)</strong> é <strong>semi-automático</strong>: calcula sozinho ao criar, editar parcela ou pagar, mas você também pode editar manualmente se quiser.
                     </p>
                 </div>
                 <span id="badge-installments-total" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
@@ -681,6 +681,16 @@
             }
         }
 
+        function updateInstallmentRemainingValue(id, rawValue) {
+            const item = state.installments.find(i => i.id === id);
+            const val = parseFloat(rawValue);
+            if (!item || isNaN(val) || val < 0) return;
+            item.remainingValue = +val.toFixed(2);
+            saveState();
+            renderSummaryOnly();
+            showToast('Valor de "Falta pagar" ajustado manualmente!', 'info');
+        }
+
         /**
          * Ao pagar uma parcela, diminui 1 em parcelas restantes,
          * recalcula automaticamente o "Falta pagar (R$)" e avança o vencimento para o próximo mês em dia útil.
@@ -712,7 +722,10 @@
 
         function renderSummaryOnly() {
             const totalExpenses = state.expenses.reduce((sum, e) => sum + (Number(e.value) || 0), 0);
-            const totalInstallmentsRemaining = state.installments.reduce((sum, i) => sum + ((Number(i.value) || 0) * (Number(i.remainingCount) || 0)), 0);
+            const totalInstallmentsRemaining = state.installments.reduce((sum, i) => {
+                const remVal = i.remainingValue !== undefined ? Number(i.remainingValue) : (Number(i.value) || 0) * (Number(i.remainingCount) || 0);
+                return sum + (isNaN(remVal) ? 0 : remVal);
+            }, 0);
             const balance = (Number(state.income) || 0) - totalExpenses;
 
             const incomeInput = document.getElementById('summary-income-input');
@@ -807,17 +820,17 @@
                                 </div>
                             </div>
 
-                            <!-- Falta pagar (R$) 100% manual -->
+                            <!-- Falta pagar (R$) semi-automático -->
                             <div class="bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/70 rounded-xl p-2.5">
-                                <label class="block text-[11px] font-semibold text-amber-700 dark:text-amber-300 mb-1">Falta pagar (R$) — manual</label>
+                                <label class="block text-[11px] font-semibold text-amber-700 dark:text-amber-300 mb-1">Falta pagar (R$) — semi-automático</label>
                                 <div class="flex items-center gap-1.5">
                                     <span class="text-xs font-bold text-amber-600 dark:text-amber-400">R$</span>
-                            <!-- Falta pagar (R$) calculado automaticamente -->
-                            <div class="bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/70 rounded-xl p-2.5">
-                                <label class="block text-[11px] font-semibold text-amber-700 dark:text-amber-300 mb-0.5">Falta pagar (R$) — automático</label>
-                                <p class="text-base font-extrabold text-amber-700 dark:text-amber-300">
-                                    ${formatBRL((Number(item.value) || 0) * (Number(item.remainingCount) || 0))}
-                                </p>
+                                    <input type="number" step="0.01" min="0"
+                                        value="${(item.remainingValue !== undefined ? Number(item.remainingValue) : (Number(item.value) || 0) * (Number(item.remainingCount) || 0)).toFixed(2)}"
+                                        onchange="updateInstallmentRemainingValue('${item.id}', this.value)"
+                                        class="w-full px-2 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-950 text-sm font-extrabold text-amber-700 dark:text-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                                        title="Calculado automaticamente, mas você pode editar manualmente quando quiser">
+                                </div>
                             </div>
                         </div>
 
